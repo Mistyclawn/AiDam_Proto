@@ -1,13 +1,30 @@
 * { box-sizing: border-box; }
-body, html, #root { height: 100%; margin: 0; font-family: Arial, Helvetica, sans-serif; }
+body, html, #root { height: 100%; margin: 0; font-family: 'Segoe UI', Arial, sans-serif; }
 .app { display:flex; flex-direction:column; height:100vh; }
-.header { padding:12px; background:#111; color:#fff; font-weight:600 }
-.chat { flex:1; padding:12px; overflow:auto; background:#f6f6f6 }
+.header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#111; color:#fff; font-weight:600; font-size:16px; }
+.clear-btn { background:transparent; border:none; color:#fff; cursor:pointer; font-size:20px; padding:4px 8px; }
+.clear-btn:hover { background:#333; border-radius:4px; }
+.chat { flex:1; padding:16px; overflow:auto; background:#f6f6f6; }
 .messages { list-style:none; padding:0; margin:0; }
-.message { margin:8px 0; max-width:80%; padding:8px 12px; border-radius:8px; }
-.message.user { background:#007bff; color:#fff; margin-left:auto }
-.message.assistant { background:#e9ecef; color:#111; margin-right:auto }
-.role { font-size:11px; opacity:0.8 }
-.composer { display:flex; gap:8px; padding:12px; border-top:1px solid #ddd }
-.composer input { flex:1; padding:8px; font-size:14px }
-.composer button { padding:8px 12px }
+.message { margin:12px 0; max-width:75%; padding:10px 14px; border-radius:12px; animation: fadeIn 0.2s ease-in; }
+.message.user { background:#007bff; color:#fff; margin-left:auto; text-align:right; }
+.message.assistant { background:#e9ecef; color:#111; margin-right:auto; }
+.message.streaming { opacity:0.8; animation: pulse 1.5s infinite; }
+.role { font-size:11px; opacity:0.7; margin-bottom:4px; font-weight:600; text-transform:uppercase; }
+.content { font-size:15px; line-height:1.5; white-space:pre-wrap; word-wrap:break-word; }
+.composer { display:flex; gap:10px; padding:14px 16px; border-top:1px solid #ddd; background:#fff; }
+.composer input { flex:1; padding:10px 14px; font-size:15px; border:1px solid #ccc; border-radius:8px; }
+.composer input:disabled { background:#f0f0f0; cursor:not-allowed; }
+.composer button { padding:10px 18px; font-size:15px; font-weight:600; background:#007bff; color:#fff; border:none; border-radius:8px; cursor:pointer; transition:background 0.2s; }
+.composer button:hover:not(:disabled) { background:#0056b3; }
+.composer button:disabled { background:#ccc; cursor:not-allowed; }
+
+@keyframes fadeIn {
+  from { opacity:0; transform:translateY(8px); }
+  to { opacity:1; transform:translateY(0); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity:0.6; }
+  50% { opacity:1; }
+}

@@ -39,8 +39,10 @@ function extractReplyFromOpenAIResponse(data) {
 }
 
 app.post('/chat', async (req, res) => {
-  const { messages, temperature, max_tokens } = req.body || {};
+  const { messages, temperature, max_tokens, stream } = req.body || {};
   if (!messages || !Array.isArray(messages)) return res.status(400).json({ error: 'messages must be an array' });
+
+  const enableStream = stream === true;
 
   try {
     // If Ollama is configured, use its native API (/api/chat)
@@ -48,13 +50,14 @@ app.post('/chat', async (req, res) => {
       const options = {};
       if (typeof temperature === 'number') options.temperature = temperature;
       if (typeof max_tokens === 'number') options.num_predict = max_tokens;
+      
       const resp = await fetch(`${OLLAMA_HOST.replace(/\/$/, '')}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: OLLAMA_MODEL,
           messages: messages.map(m => ({ role: m.role, content: m.content })),
-          stream: false,
+          stream: enableStream,
           ...(Object.keys(options).length ? { options } : {})
         })
       });
@@ -64,6 +67,47 @@ app.post('/chat', async (req, res) => {
         throw new Error(`Ollama error ${resp.status}: ${text}`);
       }
 
+      // Handle streaming response
+      if (enableStream) {
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+
+        const reader = resp.body;
+        reader.on('data', chunk => {
+          const lines = chunk.toString().split('\n').filter(line => line.trim());
+          for (const line of lines) {
+            try {
+              const parsed = JSON.parse(line);
+              if (parsed.message && parsed.message.content) {
+                res.write(`data: ${JSON.stringify({ content: parsed.message.content, done: parsed.done || false })}\n\n`);
+              }
+              if (parsed.done) {
+                res.write('data: [DONE]\n\n');
+                res.end();
+              }
+            } catch (e) {
+              // skip malformed JSON
+            }
+          }
+        });
+
+        reader.on('end', () => {
+          if (!res.writableEnded) {
+            res.write('data: [DONE]\n\n');
+            res.end();
+          }
+        });
+
+        reader.on('error', err => {
+          console.error('Stream error:', err);
+          if (!res.writableEnded) res.end();
+        });
+
+        return;
+      }
+
+      // Non-streaming response
       const data = await resp.json();
       const reply = (data && data.message && data.message.content) ? data.message.content : extractReplyFromOpenAIResponse(data);
       return res.json({ reply, raw: data });
