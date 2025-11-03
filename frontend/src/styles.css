@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body, html, #root { height: 100%; margin: 0; font-family: Arial, Helvetica, sans-serif; }
+.app { display:flex; flex-direction:column; height:100vh; }
+.header { padding:12px; background:#111; color:#fff; font-weight:600 }
+.chat { flex:1; padding:12px; overflow:auto; background:#f6f6f6 }
+.messages { list-style:none; padding:0; margin:0; }
+.message { margin:8px 0; max-width:80%; padding:8px 12px; border-radius:8px; }
+.message.user { background:#007bff; color:#fff; margin-left:auto }
+.message.assistant { background:#e9ecef; color:#111; margin-right:auto }
+.role { font-size:11px; opacity:0.8 }
+.composer { display:flex; gap:8px; padding:12px; border-top:1px solid #ddd }
+.composer input { flex:1; padding:8px; font-size:14px }
+.composer button { padding:8px 12px }
