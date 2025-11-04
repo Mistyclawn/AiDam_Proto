@@ -26,6 +26,8 @@ app.get('/health', (req, res) => {
     ok: true,
     mode: LOCAL_LLM_PROVIDER === 'ollama' ? 'local-ollama' : (LOCAL_LLM_URL ? 'local' : 'openai'),
     provider: LOCAL_LLM_PROVIDER || (LOCAL_LLM_URL ? 'custom' : 'openai'),
+    model: LOCAL_LLM_PROVIDER === 'ollama' ? OLLAMA_MODEL : (LOCAL_LLM_URL ? 'custom' : 'openai'),
+    host: LOCAL_LLM_PROVIDER === 'ollama' ? OLLAMA_HOST : undefined
   });
 });
 

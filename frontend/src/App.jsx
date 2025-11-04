@@ -12,6 +12,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [streaming, setStreaming] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
+  const [modelInfo, setModelInfo] = useState(null)
   const messagesEndRef = useRef(null)
 
   // Load sessions and current session on mount
@@ -38,6 +39,12 @@ export default function App() {
     } else {
       createNewSession()
     }
+
+    // Fetch model info from backend
+    fetch(`${API_URL}/health`)
+      .then(res => res.json())
+      .then(data => setModelInfo(data))
+      .catch(err => console.warn('Failed to fetch model info', err))
   }, [])
 
   // Save sessions to localStorage when they change
@@ -153,7 +160,7 @@ export default function App() {
             messages: [...messages, userMsg].map(m => ({ role: m.role, content: m.content })),
             stream: true,
             temperature: 0.7,
-            max_tokens: 512
+            max_tokens: 2048
           })
         })
 
@@ -288,7 +295,14 @@ export default function App() {
       <div className="main-content">
         <header className="header">
           <button className="menu-btn" onClick={() => setShowSidebar(!showSidebar)} title="Sessions">☰</button>
-          <span>AiDam Chat (Ollama)</span>
+          <div className="header-center">
+            <span className="app-title">AiDam Chat</span>
+            {modelInfo && (
+              <span className="model-badge" title={`Provider: ${modelInfo.provider}\nHost: ${modelInfo.host || 'N/A'}`}>
+                {modelInfo.model || 'Unknown Model'}
+              </span>
+            )}
+          </div>
           <button className="clear-btn" onClick={clearHistory} title="Delete current chat">🗑️</button>
         </header>
         <main className="chat">

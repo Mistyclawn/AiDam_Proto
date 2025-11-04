@@ -97,7 +97,32 @@ The frontend expects the backend at the URL set in `VITE_API_URL` (default `http
 PORT=3000
 LOCAL_LLM_PROVIDER=ollama
 OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=gpt-oss:20b
+# Choose your model:
+# - gpt-oss:20b (standard with safety filters)
+# - gpt-oss-uncensored:20b (customized without filters)
+# - dolphin-mixtral:8x7b (naturally uncensored)
+OLLAMA_MODEL=gpt-oss-uncensored:20b
+```
+
+### Creating Custom Models
+
+See [CUSTOMIZATION.md](CUSTOMIZATION.md) for detailed instructions on:
+- Removing safety filters with Modelfile
+- Switching to uncensored models (Dolphin, WizardLM, etc.)
+- Fine-tuning for complete control
+
+Quick start for uncensored model:
+
+```powershell
+# Create custom model
+ollama create gpt-oss-uncensored:20b -f Modelfile.uncensored
+
+# Update .env
+# OLLAMA_MODEL=gpt-oss-uncensored:20b
+
+# Restart backend
+cd backend
+npm start
 ```
 
 ### Frontend Environment Variables (`.env`)
