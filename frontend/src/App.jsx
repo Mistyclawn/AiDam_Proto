@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const SESSIONS_KEY = 'aidam_sessions'
@@ -310,7 +312,27 @@ export default function App() {
             {messages.map((m, idx) => (
               <li key={idx} className={`message ${m.role} ${m.streaming ? 'streaming' : ''}`}>
                 <div className="role">{m.role}</div>
-                <div className="content">{m.content || '...'}</div>
+                <div className="content">
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      code({node, inline, className, children, ...props}) {
+                        return inline ? (
+                          <code className="inline-code" {...props}>{children}</code>
+                        ) : (
+                          <pre className="code-block">
+                            <code className={className} {...props}>{children}</code>
+                          </pre>
+                        )
+                      },
+                      a({node, children, ...props}) {
+                        return <a {...props} target="_blank" rel="noopener noreferrer">{children}</a>
+                      }
+                    }}
+                  >
+                    {m.content || '...'}
+                  </ReactMarkdown>
+                </div>
               </li>
             ))}
             <div ref={messagesEndRef} />
