@@ -15,6 +15,8 @@ export default function App() {
   const [streaming, setStreaming] = useState(false)
   const [showSidebar, setShowSidebar] = useState(false)
   const [modelInfo, setModelInfo] = useState(null)
+  const [availableModels, setAvailableModels] = useState([])
+  const [selectedModel, setSelectedModel] = useState(null)
   const messagesEndRef = useRef(null)
 
   // Load sessions and current session on mount
@@ -45,8 +47,21 @@ export default function App() {
     // Fetch model info from backend
     fetch(`${API_URL}/health`)
       .then(res => res.json())
-      .then(data => setModelInfo(data))
+      .then(data => {
+        setModelInfo(data)
+        setSelectedModel(data.model)
+      })
       .catch(err => console.warn('Failed to fetch model info', err))
+
+    // Fetch available models
+    fetch(`${API_URL}/models`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.models && data.models.length > 0) {
+          setAvailableModels(data.models)
+        }
+      })
+      .catch(err => console.warn('Failed to fetch models', err))
   }, [])
 
   // Save sessions to localStorage when they change
@@ -162,7 +177,8 @@ export default function App() {
             messages: [...messages, userMsg].map(m => ({ role: m.role, content: m.content })),
             stream: true,
             temperature: 0.7,
-            max_tokens: 2048
+            max_tokens: 2048,
+            model: selectedModel
           })
         })
 
@@ -229,7 +245,8 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             messages: [...messages, userMsg].map(m => ({ role: m.role, content: m.content })),
-            stream: false
+            stream: false,
+            model: selectedModel
           })
         })
         const data = await resp.json()
@@ -299,7 +316,21 @@ export default function App() {
           <button className="menu-btn" onClick={() => setShowSidebar(!showSidebar)} title="Sessions">☰</button>
           <div className="header-center">
             <span className="app-title">AiDam Chat</span>
-            {modelInfo && (
+            {availableModels.length > 0 && (
+              <select 
+                className="model-selector" 
+                value={selectedModel || ''} 
+                onChange={(e) => setSelectedModel(e.target.value)}
+                title="Select Model"
+              >
+                {availableModels.map(model => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {modelInfo && !availableModels.length && (
               <span className="model-badge" title={`Provider: ${modelInfo.provider}\nHost: ${modelInfo.host || 'N/A'}`}>
                 {modelInfo.model || 'Unknown Model'}
               </span>

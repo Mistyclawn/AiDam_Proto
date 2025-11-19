@@ -30,6 +30,20 @@ body, html, #root { height: 100%; margin: 0; font-family: 'Segoe UI', Arial, san
 .app-title { font-size:16px; font-weight:600; }
 .model-badge { font-size:11px; font-weight:400; opacity:0.8; background:#333; padding:3px 8px; border-radius:4px; }
 .model-badge:hover { opacity:1; cursor:help; }
+.model-selector { 
+  font-size:12px; 
+  font-weight:400; 
+  background:#333; 
+  color:#fff; 
+  border:1px solid #555; 
+  padding:4px 8px; 
+  border-radius:6px; 
+  cursor:pointer;
+  outline:none;
+  transition:background 0.2s, border-color 0.2s;
+}
+.model-selector:hover { background:#444; border-color:#777; }
+.model-selector:focus { border-color:#007bff; background:#444; }
 .menu-btn { background:transparent; border:none; color:#fff; cursor:pointer; font-size:20px; padding:4px 8px; margin-right:12px; }
 .menu-btn:hover { background:#333; border-radius:4px; }
 .clear-btn { background:transparent; border:none; color:#fff; cursor:pointer; font-size:20px; padding:4px 8px; }
