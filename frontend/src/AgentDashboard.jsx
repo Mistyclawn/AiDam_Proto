@@ -6,16 +6,30 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
 export default function AgentDashboard() {
   const [view, setView] = useState('main') // 'main', 'history'
-  const [chatInput, setChatInput] = useState('')
   const [messages, setMessages] = useState([])
   const [processing, setProcessing] = useState(false)
   const [currentReport, setCurrentReport] = useState(null)
   const [reports, setReports] = useState([])
   const [selectedReportId, setSelectedReportId] = useState(null)
+  const [autoAnalyze, setAutoAnalyze] = useState(true)
 
   useEffect(() => {
     loadReports()
+    // 자동으로 최신 보고서 로드
+    if (reports.length > 0 && !selectedReportId) {
+      viewReport(reports[0].id)
+    }
   }, [])
+
+  // 메시지 변경 시 자동 분석
+  useEffect(() => {
+    if (autoAnalyze && messages.length > 0 && !processing && !currentReport) {
+      const timer = setTimeout(() => {
+        handleProcess()
+      }, 1000)
+      return () => clearTimeout(timer)
+    }
+  }, [messages, autoAnalyze])
 
   const loadReports = async () => {
     try {
@@ -57,20 +71,19 @@ export default function AgentDashboard() {
     return msgs
   }
 
-  const handleProcess = async () => {
-    if (!chatInput.trim() && messages.length === 0) {
-      alert('Please paste chat conversation data')
-      return
+  const loadSampleConversation = async () => {
+    try {
+      const resp = await fetch('/sample-conversations/conversation-delivery.json')
+      const data = await resp.json()
+      setMessages(data)
+    } catch (err) {
+      console.error('Failed to load sample:', err)
     }
+  }
 
-    let parsedMessages = messages
-    if (chatInput.trim() && messages.length === 0) {
-      parsedMessages = parseMessages(chatInput)
-      if (parsedMessages.length === 0) {
-        alert('No valid messages found. Format: "role: content" per line')
-        return
-      }
-      setMessages(parsedMessages)
+  const handleProcess = async () => {
+    if (messages.length === 0) {
+      return
     }
 
     setProcessing(true)
@@ -80,9 +93,9 @@ export default function AgentDashboard() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: parsedMessages,
+          messages: messages,
           metadata: {
-            source: 'manual_upload',
+            source: 'auto_analysis',
             uploaded_at: new Date().toISOString()
           }
         })
@@ -153,9 +166,12 @@ export default function AgentDashboard() {
 
   const clearCurrentConversation = () => {
     setMessages([])
-    setChatInput('')
     setCurrentReport(null)
     setSelectedReportId(null)
+  }
+
+  const addMessage = (role, content) => {
+    setMessages(prev => [...prev, { role, content }])
   }
 
   const handleFileUpload = (e) => {
@@ -172,13 +188,15 @@ export default function AgentDashboard() {
           const json = JSON.parse(text)
           if (Array.isArray(json) && json[0]?.role && json[0]?.content) {
             setMessages(json)
-            setChatInput(json.map(m => `${m.role}: ${m.content}`).join('\n'))
             return
           }
         } catch {}
         
         // Otherwise treat as plain text
-        setChatInput(text)
+        const parsed = parseMessages(text)
+        if (parsed.length > 0) {
+          setMessages(parsed)
+        }
       } catch (err) {
         alert('Failed to read file')
       }
@@ -200,108 +218,97 @@ export default function AgentDashboard() {
     <div className="agent-app">
       <header className="agent-header">
         <div className="header-left">
-          <h1>🤖 AiDam Agent</h1>
-          <span className="subtitle">대화 분석 및 보고서 생성</span>
+          <h1>💼 AiDam Agent</h1>
+          <span className="subtitle">고객 상담 분석 시스템</span>
+        </div>
+        <div className="header-center">
+          {messages.length > 0 && (
+            <span className="message-count">
+              총 {messages.length}개 메시지 (고객 {messages.filter(m => m.role === 'user').length} / 상담사 {messages.filter(m => m.role === 'assistant').length})
+            </span>
+          )}
         </div>
         <div className="header-right">
-          <nav className="nav-tabs">
-            <button 
-              className={view === 'main' ? 'active' : ''} 
-              onClick={() => setView('main')}
-            >
-              💬 분석
-            </button>
-            <button 
-              className={view === 'history' ? 'active' : ''} 
-              onClick={() => setView('history')}
-            >
-              📚 히스토리 ({reports.length})
-            </button>
-          </nav>
+          <button onClick={loadSampleConversation} className="header-btn">
+            📝 샘플 로드
+          </button>
+          <label className="header-btn file-upload-label">
+            📁 파일 업로드
+            <input type="file" accept=".txt,.json" onChange={handleFileUpload} hidden />
+          </label>
+          <button 
+            className={`header-btn ${view === 'history' ? 'active' : ''}`}
+            onClick={() => setView(view === 'history' ? 'main' : 'history')}
+          >
+            📚 히스토리 ({reports.length})
+          </button>
         </div>
       </header>
 
       <main className="agent-main">
         {view === 'main' && (
           <div className="split-view">
-            {/* 좌측: 대화 입력 및 표시 */}
-            <div className="left-panel">
+            {/* 좌측: 채팅 UI */}
+            <div className="left-panel chat-panel">
               <div className="panel-header">
-                <h2>💬 고객 상담 대화록</h2>
+                <h2>💬 고객 상담 대화</h2>
                 <div className="panel-actions">
-                  <label className="file-upload-btn">
-                    📁 파일 업로드
-                    <input type="file" accept=".txt,.json" onChange={handleFileUpload} hidden />
-                  </label>
                   {messages.length > 0 && (
                     <>
-                      <button onClick={exportMessages} className="icon-btn" title="Export">
+                      <button onClick={exportMessages} className="icon-btn" title="내보내기">
                         💾
                       </button>
-                      <button onClick={clearCurrentConversation} className="icon-btn" title="Clear">
-                        🗑️
+                      <button onClick={clearCurrentConversation} className="icon-btn" title="초기화">
+                        🔄
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              <div className="conversation-input">
-                <textarea
-                  className="chat-input"
-                  placeholder="대화 내용을 입력하세요:&#10;&#10;user: 안녕하세요, 제품 문의드립니다.&#10;assistant: 네, 무엇을 도와드릴까요?&#10;user: 배송은 얼마나 걸리나요?&#10;assistant: 보통 2-3일 정도 소요됩니다.&#10;&#10;또는 파일을 업로드하세요."
-                  value={chatInput}
-                  onChange={(e) => {
-                    setChatInput(e.target.value)
-                    if (e.target.value.trim()) {
-                      setMessages(parseMessages(e.target.value))
-                    }
-                  }}
-                  rows={10}
-                />
-              </div>
-
-              {messages.length > 0 && (
-                <div className="conversation-display">
-                  <div className="conversation-header">
-                    <strong>대화 내역 ({messages.length}개 메시지)</strong>
+              {messages.length === 0 ? (
+                <div className="empty-chat">
+                  <div className="empty-icon">💬</div>
+                  <p>상담 대화가 표시됩니다</p>
+                  <div className="empty-actions">
+                    <button onClick={loadSampleConversation} className="sample-btn">
+                      📝 샘플 대화 불러오기
+                    </button>
+                    <label className="sample-btn">
+                      📁 파일에서 불러오기
+                      <input type="file" accept=".txt,.json" onChange={handleFileUpload} hidden />
+                    </label>
                   </div>
-                  <div className="messages-list">
+                </div>
+              ) : (
+                <>
+                  <div className="chat-messages">
                     {messages.map((msg, idx) => (
-                      <div key={idx} className={`message-item ${msg.role}`}>
-                        <div className="message-role">
-                          {msg.role === 'user' ? '👤 고객' : '🎧 상담사'}
+                      <div key={idx} className={`chat-message ${msg.role}`}>
+                        <div className="message-avatar">
+                          {msg.role === 'user' ? '👤' : '🎧'}
                         </div>
-                        <div className="message-content">{msg.content}</div>
+                        <div className="message-bubble">
+                          <div className="message-author">
+                            {msg.role === 'user' ? '고객' : '상담사'}
+                          </div>
+                          <div className="message-text">{msg.content}</div>
+                          <div className="message-time">
+                            {new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
-
-              <div className="analyze-section">
-                <button 
-                  className="analyze-btn" 
-                  onClick={handleProcess}
-                  disabled={processing || messages.length === 0}
-                >
-                  {processing ? (
-                    <>
+                  
+                  {processing && (
+                    <div className="analysis-indicator">
                       <span className="spinner-small"></span>
-                      분석 중...
-                    </>
-                  ) : (
-                    <>
-                      🔍 대화 분석 및 보고서 생성
-                    </>
+                      <span>AI가 대화를 분석하고 있습니다...</span>
+                    </div>
                   )}
-                </button>
-                {messages.length === 0 && (
-                  <p className="help-text-small">
-                    대화 내용을 입력하거나 파일을 업로드해주세요.
-                  </p>
-                )}
-              </div>
+                </>
+              )}
             </div>
 
             {/* 우측: 분석 결과 및 보고서 */}

@@ -15,7 +15,7 @@ app.use((req, res, next) => {
 
 const LOCAL_LLM_PROVIDER = process.env.LOCAL_LLM_PROVIDER || 'ollama';
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://localhost:11434';
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'gpt-oss-uncensored:20b';
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'gpt-oss:20b';
 const PORT = process.env.PORT || 3000;
 
 // Reports storage directory
