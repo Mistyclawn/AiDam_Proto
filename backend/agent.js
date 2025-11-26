@@ -75,32 +75,32 @@ app.post('/analyze', async (req, res) => {
     }).join('\n\n');
 
     // Create analysis prompt
-    const analysisPrompt = `Analyze the following conversation and provide a detailed analysis in JSON format.
+    const analysisPrompt = `다음 대화를 분석하고 상세한 분석 결과를 JSON 형식으로 제공하세요.
 
-Conversation:
+대화 내용:
 ${conversationText}
 
-Provide analysis in this exact JSON structure:
+다음 JSON 구조로 분석 결과를 작성하세요 (모든 텍스트는 한글로):
 {
-  "summary": "Brief overall summary (2-3 sentences)",
-  "main_topics": ["topic1", "topic2", ...],
-  "key_points": ["point1", "point2", ...],
-  "sentiment": "positive/negative/neutral/mixed",
+  "summary": "전체 대화에 대한 간략한 요약 (2-3문장)",
+  "main_topics": ["주제1", "주제2", ...],
+  "key_points": ["핵심 포인트1", "핵심 포인트2", ...],
+  "sentiment": "긍정적/부정적/중립적/복합적",
   "participant_roles": {
-    "user": "description of user's behavior and intent",
-    "assistant": "description of assistant's behavior and responses"
+    "user": "사용자의 행동과 의도 설명",
+    "assistant": "상담사의 행동과 응답 방식 설명"
   },
-  "conversation_flow": "Description of how the conversation evolved",
-  "insights": ["insight1", "insight2", ...],
+  "conversation_flow": "대화가 어떻게 전개되었는지 설명",
+  "insights": ["통찰1", "통찰2", ...],
   "statistics": {
-    "total_messages": number,
-    "user_messages": number,
-    "assistant_messages": number,
-    "average_message_length": number
+    "total_messages": 숫자,
+    "user_messages": 숫자,
+    "assistant_messages": 숫자,
+    "average_message_length": 숫자
   }
 }
 
-Respond ONLY with valid JSON, no additional text.`;
+반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
     // Call LLM for analysis
     const analysisResult = await callLLM(analysisPrompt, OLLAMA_MODEL);
@@ -161,22 +161,22 @@ app.post('/generate-report', async (req, res) => {
       return res.status(400).json({ error: 'analysis object is required' });
     }
 
-    const reportPrompt = `Create a comprehensive, professional report based on this conversation analysis.
+    const reportPrompt = `대화 분석 데이터를 기반으로 전문적이고 포괄적인 보고서를 작성하세요.
 
-Analysis Data:
+분석 데이터:
 ${JSON.stringify(analysis, null, 2)}
 
-Generate a detailed report in Markdown format with the following sections:
-1. Executive Summary
-2. Conversation Overview
-3. Key Topics and Themes
-4. Detailed Analysis
-5. Participant Behavior
-6. Insights and Observations
-7. Statistics
-8. Recommendations (if applicable)
+다음 섹션으로 구성된 상세한 보고서를 한글 Markdown 형식으로 작성하세요:
+1. 요약
+2. 대화 개요
+3. 주요 주제 및 테마
+4. 상세 분석
+5. 참여자 행동 분석
+6. 인사이트 및 관찰 사항
+7. 통계
+8. 권장 사항 (해당되는 경우)
 
-Make the report clear, professional, and actionable. Use proper Markdown formatting with headers, lists, tables, and emphasis where appropriate.`;
+보고서는 명확하고 전문적이며 실용적이어야 합니다. 제목, 목록, 표, 강조 등 적절한 Markdown 형식을 사용하세요.`;
 
     const reportContent = await callLLM(reportPrompt, OLLAMA_MODEL);
 
@@ -281,23 +281,23 @@ app.post('/process', async (req, res) => {
       return `[${idx + 1}] ${m.role.toUpperCase()}: ${m.content}`;
     }).join('\n\n');
 
-    const analysisPrompt = `Analyze the following conversation and provide a detailed analysis in JSON format.
+    const analysisPrompt = `다음 대화를 분석하고 상세한 분석 결과를 JSON 형식으로 제공하세요.
 
-Conversation:
+대화 내용:
 ${conversationText}
 
-Provide analysis in this exact JSON structure:
+다음 JSON 구조로 분석 결과를 작성하세요 (모든 텍스트는 한글로):
 {
-  "summary": "Brief overall summary (2-3 sentences)",
-  "main_topics": ["topic1", "topic2", ...],
-  "key_points": ["point1", "point2", ...],
-  "sentiment": "positive/negative/neutral/mixed",
+  "summary": "전체 대화에 대한 간략한 요약 (2-3문장)",
+  "main_topics": ["주제1", "주제2", ...],
+  "key_points": ["핵심 포인트1", "핵심 포인트2", ...],
+  "sentiment": "긍정적/부정적/중립적/복합적",
   "participant_roles": {
-    "user": "description of user's behavior and intent",
-    "assistant": "description of assistant's behavior and responses"
+    "user": "사용자의 행동과 의도 설명",
+    "assistant": "상담사의 행동과 응답 방식 설명"
   },
-  "conversation_flow": "Description of how the conversation evolved",
-  "insights": ["insight1", "insight2", ...],
+  "conversation_flow": "대화가 어떻게 전개되었는지 설명",
+  "insights": ["통찰1", "통찰2", ...],
   "statistics": {
     "total_messages": ${messages.length},
     "user_messages": ${messages.filter(m => m.role === 'user').length},
@@ -306,7 +306,7 @@ Provide analysis in this exact JSON structure:
   }
 }
 
-Respond ONLY with valid JSON, no additional text.`;
+반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
     console.log('Step 1: Analyzing conversation...');
     const analysisResult = await callLLM(analysisPrompt, OLLAMA_MODEL);
@@ -349,22 +349,22 @@ Respond ONLY with valid JSON, no additional text.`;
 
     // Step 2: Generate Report
     console.log('Step 2: Generating report...');
-    const reportPrompt = `Create a comprehensive, professional report based on this conversation analysis.
+    const reportPrompt = `대화 분석 데이터를 기반으로 전문적이고 포괄적인 보고서를 작성하세요.
 
-Analysis Data:
+분석 데이터:
 ${JSON.stringify(analysis, null, 2)}
 
-Generate a detailed report in Markdown format with the following sections:
-1. Executive Summary
-2. Conversation Overview
-3. Key Topics and Themes
-4. Detailed Analysis
-5. Participant Behavior
-6. Insights and Observations
-7. Statistics
-8. Recommendations (if applicable)
+다음 섹션으로 구성된 상세한 보고서를 한글 Markdown 형식으로 작성하세요:
+1. 요약
+2. 대화 개요
+3. 주요 주제 및 테마
+4. 상세 분석
+5. 참여자 행동 분석
+6. 인사이트 및 관찰 사항
+7. 통계
+8. 권장 사항 (해당되는 경우)
 
-Make the report clear, professional, and actionable. Use proper Markdown formatting with headers, lists, tables, and emphasis where appropriate.`;
+보고서는 명확하고 전문적이며 실용적이어야 합니다. 제목, 목록, 표, 강조 등 적절한 Markdown 형식을 사용하세요.`;
 
     const reportContent = await callLLM(reportPrompt, OLLAMA_MODEL);
 
