@@ -13,6 +13,7 @@ export default function AgentDashboard() {
   const [selectedReportId, setSelectedReportId] = useState(null)
   const [autoAnalyze, setAutoAnalyze] = useState(true)
   const [callStatus, setCallStatus] = useState('idle') // 'idle', 'ringing', 'active', 'ended'
+  const [currentPhoneNumber, setCurrentPhoneNumber] = useState('010-1234-5678') // 현재 통화 중인 고객 번호
   const [sampleList] = useState([
     { id: 0, title: '인터넷 장애 - 긴급 문의' },
     { id: 1, title: '통화품질 불량 - 유심 교체' },
@@ -236,18 +237,34 @@ export default function AgentDashboard() {
 
   return (
     <div className="agent-app">
-      {/* Call Controls Header */}
-      <div className="call-controls-header">
-        <div className="call-status">
-          <span className={`status-indicator status-${callStatus}`}></span>
-          <span className="status-text">
-            {callStatus === 'idle' && '대기 중'}
-            {callStatus === 'ringing' && '수신 중...'}
-            {callStatus === 'active' && '통화 중'}
-            {callStatus === 'ended' && '통화 종료'}
-          </span>
+      {/* Unified Header */}
+      <header className="unified-header">
+        <div className="header-left">
+          <h1>💼 AiDam Agent</h1>
+          <span className="subtitle">고객 상담 분석 시스템</span>
         </div>
-        <div className="call-actions">
+        
+        <div className="header-center">
+          <div className="call-info">
+            <span className={`status-indicator status-${callStatus}`}></span>
+            <span className="status-text">
+              {callStatus === 'idle' && '대기 중'}
+              {callStatus === 'ringing' && '수신 중'}
+              {callStatus === 'active' && '통화 중'}
+              {callStatus === 'ended' && '통화 종료'}
+            </span>
+            {callStatus === 'active' && (
+              <span className="phone-number">📞 {currentPhoneNumber}</span>
+            )}
+          </div>
+          {messages.length > 0 && (
+            <span className="message-count">
+              {messages.length}개 메시지 (고객 {messages.filter(m => m.role === 'user').length} / 상담사 {messages.filter(m => m.role === 'assistant').length})
+            </span>
+          )}
+        </div>
+
+        <div className="header-right">
           <button className="call-btn" disabled={callStatus === 'idle'}>
             📞 통화 종료
           </button>
@@ -255,29 +272,6 @@ export default function AgentDashboard() {
             <span className="rec-dot"></span>
             <span>녹음중</span>
           </div>
-        </div>
-      </div>
-
-      <header className="agent-header">
-        <div className="header-left">
-          <h1>💼 AiDam Agent</h1>
-          <span className="subtitle">고객 상담 분석 시스템</span>
-        </div>
-        <div className="header-center">
-          {messages.length > 0 && (
-            <span className="message-count">
-              총 {messages.length}개 메시지 (고객 {messages.filter(m => m.role === 'user').length} / 상담사 {messages.filter(m => m.role === 'assistant').length})
-            </span>
-          )}
-        </div>
-        <div className="header-right">
-          <button onClick={showSampleList} className="header-btn">
-            📝 샘플 대화
-          </button>
-          <label className="header-btn file-upload-label">
-            📁 파일 업로드
-            <input type="file" accept=".txt,.json" onChange={handleFileUpload} hidden />
-          </label>
           <button 
             className={`header-btn ${view === 'history' ? 'active' : ''}`}
             onClick={() => setView(view === 'history' ? 'main' : 'history')}
