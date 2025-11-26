@@ -5,13 +5,26 @@ import remarkGfm from 'remark-gfm'
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
 export default function AgentDashboard() {
-  const [view, setView] = useState('main') // 'main', 'history'
+  const [view, setView] = useState('main') // 'main', 'history', 'samples'
   const [messages, setMessages] = useState([])
   const [processing, setProcessing] = useState(false)
   const [currentReport, setCurrentReport] = useState(null)
   const [reports, setReports] = useState([])
   const [selectedReportId, setSelectedReportId] = useState(null)
   const [autoAnalyze, setAutoAnalyze] = useState(true)
+  const [callStatus, setCallStatus] = useState('idle') // 'idle', 'ringing', 'active', 'ended'
+  const [sampleList] = useState([
+    { id: 0, title: '인터넷 장애 - 긴급 문의' },
+    { id: 1, title: '통화품질 불량 - 유심 교체' },
+    { id: 2, title: '요금제 변경 - 데이터 절약' },
+    { id: 3, title: '청구서 이상 - 부가서비스 항의' },
+    { id: 4, title: '기기 변경 - 아이폰 구매' },
+    { id: 5, title: '데이터 차단 - 추가 구매' },
+    { id: 6, title: '해외 로밍 - 일본 여행' },
+    { id: 7, title: '명의 도용 오해 - 미납 발견' },
+    { id: 8, title: '5G 커버리지 불만' },
+    { id: 9, title: '어르신 요금제 - 효도 상담' }
+  ])
 
   useEffect(() => {
     loadReports()
@@ -71,14 +84,21 @@ export default function AgentDashboard() {
     return msgs
   }
 
-  const loadSampleConversation = async () => {
+  const loadSampleConversation = async (sampleId) => {
     try {
-      const resp = await fetch('/sample-conversations/conversation-delivery.json')
+      const resp = await fetch(`/sample-conversations/conversation${sampleId}.json`)
       const data = await resp.json()
       setMessages(data)
+      setCurrentReport(null)
+      setView('main')
     } catch (err) {
       console.error('Failed to load sample:', err)
+      alert('샘플 대화를 불러오는데 실패했습니다.')
     }
+  }
+
+  const showSampleList = () => {
+    setView('samples')
   }
 
   const handleProcess = async () => {
@@ -216,6 +236,28 @@ export default function AgentDashboard() {
 
   return (
     <div className="agent-app">
+      {/* Call Controls Header */}
+      <div className="call-controls-header">
+        <div className="call-status">
+          <span className={`status-indicator status-${callStatus}`}></span>
+          <span className="status-text">
+            {callStatus === 'idle' && '대기 중'}
+            {callStatus === 'ringing' && '수신 중...'}
+            {callStatus === 'active' && '통화 중'}
+            {callStatus === 'ended' && '통화 종료'}
+          </span>
+        </div>
+        <div className="call-actions">
+          <button className="call-btn" disabled={callStatus === 'idle'}>
+            📞 통화 종료
+          </button>
+          <div className="recording-indicator">
+            <span className="rec-dot"></span>
+            <span>녹음중</span>
+          </div>
+        </div>
+      </div>
+
       <header className="agent-header">
         <div className="header-left">
           <h1>💼 AiDam Agent</h1>
@@ -229,8 +271,8 @@ export default function AgentDashboard() {
           )}
         </div>
         <div className="header-right">
-          <button onClick={loadSampleConversation} className="header-btn">
-            📝 샘플 로드
+          <button onClick={showSampleList} className="header-btn">
+            📝 샘플 대화
           </button>
           <label className="header-btn file-upload-label">
             📁 파일 업로드
@@ -271,7 +313,7 @@ export default function AgentDashboard() {
                   <div className="empty-icon">💬</div>
                   <p>상담 대화가 표시됩니다</p>
                   <div className="empty-actions">
-                    <button onClick={loadSampleConversation} className="sample-btn">
+                    <button onClick={showSampleList} className="sample-btn">
                       📝 샘플 대화 불러오기
                     </button>
                     <label className="sample-btn">
@@ -406,44 +448,70 @@ export default function AgentDashboard() {
             
             {reports.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-icon">📭</div>
-                <p>아직 생성된 보고서가 없습니다.</p>
-                <button onClick={() => setView('main')} className="primary-btn">
-                  첫 보고서 생성하기
-                </button>
+                <div className="empty-icon">📚</div>
+                <p>저장된 보고서가 없습니다</p>
               </div>
             ) : (
-              <div className="reports-grid">
+              <div className="report-list">
                 {reports.map(report => (
-                  <div 
-                    key={report.id} 
-                    className={`report-card ${selectedReportId === report.id ? 'selected' : ''}`}
-                    onClick={() => viewReport(report.id)}
-                  >
-                    <div className="report-card-header">
-                      <h3>{report.summary.substring(0, 60)}...</h3>
-                      <button 
-                        className="delete-btn"
-                        onClick={(e) => deleteReport(report.id, e)}
-                        title="삭제"
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                    <div className="report-card-body">
-                      <div className="report-topics">
-                        {report.topics?.slice(0, 3).map((topic, i) => (
-                          <span key={i} className="topic-tag">{topic}</span>
-                        ))}
+                  <div key={report.id} className="report-item">
+                    <div className="report-header-row">
+                      <div className="report-info">
+                        <h3>{report.id}</h3>
+                        <span className="report-date">{new Date(report.timestamp).toLocaleString('ko-KR')}</span>
                       </div>
-                      <div className="report-date">
-                        {new Date(report.created_at).toLocaleString('ko-KR')}
+                      <div className="report-actions">
+                        <button 
+                          onClick={() => viewReport(report.id)}
+                          className="view-btn"
+                        >
+                          보기
+                        </button>
+                        <button 
+                          onClick={() => deleteReport(report.id)}
+                          className="delete-btn"
+                        >
+                          삭제
+                        </button>
                       </div>
                     </div>
+                    {report.analysis && (
+                      <div className="report-preview">
+                        <span className="preview-label">주요 토픽:</span>
+                        <span className="preview-text">{report.analysis.main_topics?.join(', ')}</span>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {view === 'samples' && (
+          <div className="samples-view">
+            <div className="samples-header">
+              <h2>📝 샘플 대화 목록</h2>
+              <button onClick={() => setView('main')} className="secondary-btn">
+                ← 돌아가기
+              </button>
+            </div>
+            
+            <div className="sample-list">
+              {sampleList.map(sample => (
+                <div 
+                  key={sample.id} 
+                  className="sample-item"
+                  onClick={() => loadSampleConversation(sample.id)}
+                >
+                  <div className="sample-number">#{sample.id}</div>
+                  <div className="sample-info">
+                    <h3 className="sample-title">{sample.title}</h3>
+                  </div>
+                  <div className="sample-arrow">→</div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </main>
