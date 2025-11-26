@@ -95,7 +95,7 @@ body, html, #root {
 .message-count {
   font-size: 0.85rem;
   color: #666;
-} color: rgba(255,255,255,0.85);
+  color: rgba(255,255,255,0.85);
 }
 
 .unified-header .header-right {
@@ -145,6 +145,10 @@ body, html, #root {
 }
 
 @keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
 .header-btn {
   background: #e8e8e8;
   border: 1px solid #ccc;
