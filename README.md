@@ -1,52 +1,65 @@
 # AiDam_Proto_basic
 
-A minimal chat GUI prototype for LLM interaction powered by **Ollama** (local models) with streaming support.
+AI 대화 분석 및 보고서 생성 시스템 / AI Conversation Analysis & Report Generation System
 
-## Features
+## Features / 주요 기능
 
-- 🤖 **Local LLM via Ollama**: Use `gpt-oss:20b` or any Ollama model locally
-- 💬 **Real-time Streaming**: SSE-based streaming for live responses (typewriter effect)
-- 💾 **Multi-Session Management**: Create, switch, and manage multiple conversation sessions
-- 📝 **Auto-Save**: All conversations saved to browser localStorage
-- 🎨 **Modern UI**: Clean, responsive chat interface with sidebar navigation
-- 🗑️ **Session Control**: Delete individual sessions or clear current conversation
+- 🤖 **로컬 Ollama 또는 OpenAI API 지원**: Choose between local Ollama server or OpenAI API
+- 📊 **자동 대화 분석**: Automatic conversation analysis with sentiment, topics, and insights
+- 📄 **마크다운 보고서 생성**: Professional Markdown reports with detailed analysis
+- 💾 **보고서 저장 및 관리**: Save and manage multiple analysis reports
+- 🎨 **모던 UI**: Clean, responsive dashboard with chat-style conversation view
+- 🔄 **실시간 처리**: Real-time analysis and report generation
 
-## Structure
+## Structure / 구조
 
-- `backend/`: Express server that proxies requests to Ollama.
-- `frontend/`: Vite + React simple chat UI.
+- `backend/`: Express server for LLM integration and report generation
+- `frontend/`: Vite + React dashboard UI
+- `sample-conversations/`: Example conversation files
 
-## Prerequisites
+## Prerequisites / 사전 요구사항
 
 - **Node.js** (v16+)
-- **Ollama** installed and running
-- A model pulled in Ollama (e.g., `gpt-oss:20b`)
+- **Ollama** (로컬 모델 사용 시) or **OpenAI API Key** (OpenAI 사용 시)
 
-## Quick start
+### Option 1: Ollama (로컬)
+- Ollama 설치 및 실행
+- 모델 다운로드 (예: `ollama pull gpt-oss:20b`)
 
-Backend (Ollama default)
+### Option 2: OpenAI API
+- OpenAI API 키 발급: https://platform.openai.com/api-keys
 
-1. Ensure Ollama is running and a model is available (e.g., `gpt-oss:20b`, check with `ollama list`).
+## Quick start / 빠른 시작
+
+### Backend 설정
+
 1. cd backend
-1. npm install
-1. Ensure `.env` contains:
+2. npm install
+3. `.env` 파일 설정:
 
+**Option A: Ollama 사용 (로컬)**
 ```ini
-PORT=3000
-LOCAL_LLM_PROVIDER=ollama
+LLM_PROVIDER=ollama
 OLLAMA_HOST=http://localhost:11434
 OLLAMA_MODEL=gpt-oss:20b
 ```
 
-1. npm start
+**Option B: OpenAI API 사용**
+```ini
+LLM_PROVIDER=openai
+OPENAI_API_KEY=sk-your-api-key-here
+OPENAI_MODEL=gpt-4
+```
 
-Frontend
+4. npm run agent
+
+### Frontend 설정
 
 1. cd frontend
 2. npm install
 3. npm run dev
 
-The frontend expects the backend at the URL set in `VITE_API_URL` (default `http://localhost:3000`).
+Frontend는 `VITE_API_URL` 환경 변수의 백엔드 주소를 사용합니다 (기본값: `http://localhost:3000`).
 
 ## Usage
 

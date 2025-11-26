@@ -13,9 +13,23 @@ app.use((req, res, next) => {
   next();
 });
 
-const LOCAL_LLM_PROVIDER = process.env.LOCAL_LLM_PROVIDER || 'ollama';
+// LLM 제공자 설정 (ollama 또는 openai)
+// LLM Provider: 'ollama' for local Ollama server, 'openai' for OpenAI API
+const LLM_PROVIDER = process.env.LLM_PROVIDER || 'ollama';
+
+// Ollama 로컬 서버 설정
+// Ollama local server configuration
 const OLLAMA_HOST = process.env.OLLAMA_HOST || 'http://localhost:11434';
 const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'gpt-oss:20b';
+
+// OpenAI API 설정
+// OpenAI API configuration
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4';
+const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
+
+// 서버 포트
+// Server port
 const PORT = process.env.PORT || 3000;
 
 // Reports storage directory
@@ -25,13 +39,14 @@ if (!fs.existsSync(REPORTS_DIR)) {
 }
 
 // Health check
+// 서버 상태 확인
 app.get('/health', (req, res) => {
   res.json({
     ok: true,
     mode: 'agent',
-    provider: LOCAL_LLM_PROVIDER,
-    model: OLLAMA_MODEL,
-    host: OLLAMA_HOST
+    provider: LLM_PROVIDER,
+    model: LLM_PROVIDER === 'openai' ? OPENAI_MODEL : OLLAMA_MODEL,
+    host: LLM_PROVIDER === 'openai' ? 'OpenAI API' : OLLAMA_HOST
   });
 });
 
@@ -102,10 +117,11 @@ ${conversationText}
 
 반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
+    // LLM을 호출하여 분석 수행
     // Call LLM for analysis
-    const analysisResult = await callLLM(analysisPrompt, OLLAMA_MODEL);
+    const analysisResult = await callLLM(analysisPrompt);
     
-    // Parse JSON response
+    // JSON 응답 파싱
     let analysis;
     try {
       // Extract JSON from response
@@ -138,10 +154,12 @@ ${conversationText}
       };
     }
 
-    // Add metadata
+    // 분석 메타데이터 추가
+    // Add analysis metadata
     analysis.metadata = {
       analyzed_at: new Date().toISOString(),
-      model_used: OLLAMA_MODEL,
+      provider: LLM_PROVIDER,
+      model_used: LLM_PROVIDER === 'openai' ? OPENAI_MODEL : OLLAMA_MODEL,
       ...metadata
     };
 
@@ -153,6 +171,7 @@ ${conversationText}
 });
 
 // Generate report from analysis
+// 분석 결과로부터 보고서 생성
 app.post('/generate-report', async (req, res) => {
   try {
     const { analysis, format = 'markdown' } = req.body;
@@ -178,8 +197,11 @@ ${JSON.stringify(analysis, null, 2)}
 
 보고서는 명확하고 전문적이며 실용적이어야 합니다. 제목, 목록, 표, 강조 등 적절한 Markdown 형식을 사용하세요.`;
 
-    const reportContent = await callLLM(reportPrompt, OLLAMA_MODEL);
+    // LLM을 호출하여 보고서 생성
+    // Call LLM to generate report
+    const reportContent = await callLLM(reportPrompt);
 
+    // 보고서 저장
     // Save report
     const reportId = `report_${Date.now()}`;
     const reportData = {
@@ -309,7 +331,9 @@ ${conversationText}
 반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
     console.log('Step 1: Analyzing conversation...');
-    const analysisResult = await callLLM(analysisPrompt, OLLAMA_MODEL);
+    // LLM을 호출하여 대화 분석
+    // Call LLM to analyze conversation
+    const analysisResult = await callLLM(analysisPrompt);
     
     let analysis;
     try {
@@ -341,13 +365,17 @@ ${conversationText}
       };
     }
 
+    // 분석 메타데이터 추가
+    // Add analysis metadata
     analysis.metadata = {
       analyzed_at: new Date().toISOString(),
-      model_used: OLLAMA_MODEL,
+      provider: LLM_PROVIDER,
+      model_used: LLM_PROVIDER === 'openai' ? OPENAI_MODEL : OLLAMA_MODEL,
       ...metadata
     };
 
     // Step 2: Generate Report
+    // 2단계: 보고서 생성
     console.log('Step 2: Generating report...');
     const reportPrompt = `대화 분석 데이터를 기반으로 전문적이고 포괄적인 보고서를 작성하세요.
 
@@ -366,8 +394,11 @@ ${JSON.stringify(analysis, null, 2)}
 
 보고서는 명확하고 전문적이며 실용적이어야 합니다. 제목, 목록, 표, 강조 등 적절한 Markdown 형식을 사용하세요.`;
 
-    const reportContent = await callLLM(reportPrompt, OLLAMA_MODEL);
+    // LLM을 호출하여 보고서 생성
+    // Call LLM to generate report
+    const reportContent = await callLLM(reportPrompt);
 
+    // 보고서 저장
     // Save report
     const reportId = `report_${Date.now()}`;
     const reportData = {
@@ -397,39 +428,97 @@ ${JSON.stringify(analysis, null, 2)}
   }
 });
 
-// Helper function to call LLM
-async function callLLM(prompt, model = OLLAMA_MODEL) {
+/**
+ * LLM 호출 헬퍼 함수
+ * Call LLM helper function
+ * 
+ * @param {string} prompt - 전송할 프롬프트 / Prompt to send
+ * @param {string} model - 사용할 모델 (선택사항) / Model to use (optional)
+ * @returns {Promise<string>} LLM 응답 / LLM response
+ */
+async function callLLM(prompt, model = null) {
   try {
-    const resp = await fetch(`${OLLAMA_HOST.replace(/\/$/, '')}/api/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: model,
-        prompt: prompt,
-        stream: false,
-        options: {
+    // OpenAI API 사용
+    // Use OpenAI API
+    if (LLM_PROVIDER === 'openai') {
+      if (!OPENAI_API_KEY) {
+        throw new Error('OPENAI_API_KEY가 설정되지 않았습니다 / OPENAI_API_KEY is not set');
+      }
+
+      const resp = await fetch(OPENAI_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${OPENAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: model || OPENAI_MODEL,
+          messages: [
+            {
+              role: 'user',
+              content: prompt
+            }
+          ],
           temperature: 0.7,
-          num_predict: 4096
-        }
-      })
-    });
+          max_tokens: 4096
+        })
+      });
 
-    if (!resp.ok) {
-      throw new Error(`Ollama error ${resp.status}: ${await resp.text()}`);
+      if (!resp.ok) {
+        const errorText = await resp.text();
+        throw new Error(`OpenAI API error ${resp.status}: ${errorText}`);
+      }
+
+      const data = await resp.json();
+      return data.choices?.[0]?.message?.content || '';
+    } 
+    // Ollama 로컬 서버 사용
+    // Use Ollama local server
+    else {
+      const resp = await fetch(`${OLLAMA_HOST.replace(/\/$/, '')}/api/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: model || OLLAMA_MODEL,
+          prompt: prompt,
+          stream: false,
+          options: {
+            temperature: 0.7,
+            num_predict: 4096
+          }
+        })
+      });
+
+      if (!resp.ok) {
+        const errorText = await resp.text();
+        throw new Error(`Ollama error ${resp.status}: ${errorText}`);
+      }
+
+      const data = await resp.json();
+      return data.response || '';
     }
-
-    const data = await resp.json();
-    return data.response || '';
   } catch (err) {
     console.error('LLM call error:', err);
     throw err;
   }
 }
 
+// 서버 시작
+// Start server
 app.listen(PORT, () => {
-  console.log(`Agent backend listening on http://localhost:${PORT}`);
+  console.log(`\n=== Agent Backend Started ===`);
+  console.log(`Server: http://localhost:${PORT}`);
   console.log(`Mode: Agent (Conversation Analysis & Report Generation)`);
-  console.log(`Provider: ${LOCAL_LLM_PROVIDER}`);
-  console.log(`Model: ${OLLAMA_MODEL}`);
-  console.log(`Reports directory: ${REPORTS_DIR}`);
+  console.log(`LLM Provider: ${LLM_PROVIDER}`);
+  
+  if (LLM_PROVIDER === 'openai') {
+    console.log(`OpenAI Model: ${OPENAI_MODEL}`);
+    console.log(`API Key: ${OPENAI_API_KEY ? '✓ Configured' : '✗ Missing'}`);
+  } else {
+    console.log(`Ollama Host: ${OLLAMA_HOST}`);
+    console.log(`Ollama Model: ${OLLAMA_MODEL}`);
+  }
+  
+  console.log(`Reports Directory: ${REPORTS_DIR}`);
+  console.log(`=============================\n`);
 });
