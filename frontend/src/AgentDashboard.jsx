@@ -35,16 +35,6 @@ export default function AgentDashboard() {
     }
   }, [])
 
-  // 메시지 변경 시 자동 분석
-  useEffect(() => {
-    if (autoAnalyze && messages.length > 0 && !processing && !currentReport) {
-      const timer = setTimeout(() => {
-        handleProcess()
-      }, 1000)
-      return () => clearTimeout(timer)
-    }
-  }, [messages, autoAnalyze])
-
   const loadReports = async () => {
     try {
       const resp = await fetch(`${API_URL}/reports`)
@@ -283,7 +273,7 @@ export default function AgentDashboard() {
 
       <main className="agent-main">
         {view === 'main' && (
-          <div className="split-view">
+          <div className="three-panel-view">
             {/* 좌측: 채팅 UI */}
             <div className="left-panel chat-panel">
               <div className="panel-header">
@@ -336,30 +326,57 @@ export default function AgentDashboard() {
                       </div>
                     ))}
                   </div>
-                  
-                  {processing && (
-                    <div className="analysis-indicator">
-                      <span className="spinner-small"></span>
-                      <span>AI가 대화를 분석하고 있습니다...</span>
-                    </div>
-                  )}
                 </>
               )}
             </div>
 
-            {/* 우측: 분석 결과 및 보고서 */}
-            <div className="right-panel">
+            {/* 가운데: AI 실시간 분석 (향후 구현) */}
+            <div className="center-panel ai-assistant-panel">
               <div className="panel-header">
-                <h2>📊 분석 결과 및 보고서</h2>
+                <h2>🤖 AI 어시스턴트</h2>
+              </div>
+              
+              <div className="ai-content">
+                <div className="ai-placeholder">
+                  <div className="placeholder-icon">🔮</div>
+                  <h3>실시간 AI 분석</h3>
+                  <p>통화 중 실시간으로:</p>
+                  <ul className="feature-list">
+                    <li>🎯 핵심 키워드 추출</li>
+                    <li>💡 추천 응답 제시 (RAG)</li>
+                    <li>📚 스크립트 가이드</li>
+                    <li>⚡ 즉각적인 인사이트</li>
+                  </ul>
+                  <p className="coming-soon">Coming Soon...</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 우측: 보고서 */}
+            <div className="right-panel report-panel">
+              <div className="panel-header">
+                <h2>📊 상담 보고서</h2>
+                {messages.length > 0 && !processing && (
+                  <button onClick={handleProcess} className="generate-report-btn">
+                    📝 보고서 생성
+                  </button>
+                )}
               </div>
 
-              {!currentReport ? (
+              {processing && (
+                <div className="report-loading">
+                  <div className="spinner"></div>
+                  <p>AI가 대화를 분석하고 보고서를 생성하고 있습니다...</p>
+                </div>
+              )}
+
+              {!currentReport && !processing ? (
                 <div className="empty-report">
                   <div className="empty-icon">📋</div>
-                  <p>대화를 분석하면 결과가 여기에 표시됩니다.</p>
+                  <p>보고서가 아직 생성되지 않았습니다.</p>
                   <p className="empty-help">
-                    좌측에 대화 내용을 입력하고<br/>
-                    "대화 분석 및 보고서 생성" 버튼을 클릭하세요.
+                    상담이 종료되면<br/>
+                    "📝 보고서 생성" 버튼을 클릭하세요.
                   </p>
                 </div>
               ) : (
