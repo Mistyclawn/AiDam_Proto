@@ -230,7 +230,7 @@ export default function AgentDashboard() {
       {/* Unified Header */}
       <header className="unified-header">
         <div className="header-left">
-          <h1>💼 AiDam Agent</h1>
+          <h1>AiDam Agent</h1>
           <span className="subtitle">고객 상담 분석 시스템</span>
         </div>
         
@@ -266,7 +266,7 @@ export default function AgentDashboard() {
             className={`header-btn ${view === 'history' ? 'active' : ''}`}
             onClick={() => setView(view === 'history' ? 'main' : 'history')}
           >
-            📚 히스토리 ({reports.length})
+            히스토리 ({reports.length})
           </button>
         </div>
       </header>
@@ -277,7 +277,7 @@ export default function AgentDashboard() {
             {/* 좌측: 채팅 UI */}
             <div className="left-panel chat-panel">
               <div className="panel-header">
-                <h2>💬 고객 상담 대화</h2>
+                <h2>고객 상담 대화</h2>
                 <div className="panel-actions">
                   {messages.length > 0 && (
                     <>
@@ -333,7 +333,7 @@ export default function AgentDashboard() {
             {/* 가운데: AI 실시간 분석 (향후 구현) */}
             <div className="center-panel ai-assistant-panel">
               <div className="panel-header">
-                <h2>🤖 AI 어시스턴트</h2>
+                <h2>AI 어시스턴트</h2>
               </div>
               
               <div className="ai-content">
@@ -342,10 +342,10 @@ export default function AgentDashboard() {
                   <h3>실시간 AI 분석</h3>
                   <p>통화 중 실시간으로:</p>
                   <ul className="feature-list">
-                    <li>🎯 핵심 키워드 추출</li>
-                    <li>💡 추천 응답 제시 (RAG)</li>
-                    <li>📚 스크립트 가이드</li>
-                    <li>⚡ 즉각적인 인사이트</li>
+                    <li>핵심 키워드 추출</li>
+                    <li>추천 응답 제시 (RAG)</li>
+                    <li>스크립트 가이드</li>
+                    <li>즉각적인 반응</li>
                   </ul>
                   <p className="coming-soon">Coming Soon...</p>
                 </div>
@@ -355,10 +355,10 @@ export default function AgentDashboard() {
             {/* 우측: 보고서 */}
             <div className="right-panel report-panel">
               <div className="panel-header">
-                <h2>📊 상담 보고서</h2>
+                <h2>상담 보고서</h2>
                 {messages.length > 0 && !processing && (
                   <button onClick={handleProcess} className="generate-report-btn">
-                    📝 보고서 생성
+                    보고서 생성
                   </button>
                 )}
               </div>
@@ -376,7 +376,7 @@ export default function AgentDashboard() {
                   <p>보고서가 아직 생성되지 않았습니다.</p>
                   <p className="empty-help">
                     상담이 종료되면<br/>
-                    "📝 보고서 생성" 버튼을 클릭하세요.
+                    "보고서 생성" 버튼을 클릭하세요.
                   </p>
                 </div>
               ) : (
@@ -502,7 +502,7 @@ export default function AgentDashboard() {
         {view === 'samples' && (
           <div className="samples-view">
             <div className="samples-header">
-              <h2>📝 샘플 대화 목록</h2>
+              <h2>샘플 대화 목록</h2>
               <button onClick={() => setView('main')} className="secondary-btn">
                 ← 돌아가기
               </button>
