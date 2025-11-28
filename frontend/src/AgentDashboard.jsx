@@ -96,12 +96,13 @@ export default function AgentDashboard() {
 
   const handleProcess = async () => {
     if (messages.length === 0) {
+      alert('분석할 대화가 없습니다. 먼저 대화를 불러와주세요.')
       return
     }
 
     setProcessing(true)
     setProcessingStep(0)
-    setProcessingMessage('시작 중...')
+    setProcessingMessage('보고서 생성을 준비하고 있습니다...')
 
     try {
       const response = await fetch(`${API_URL}/process`, {
@@ -117,19 +118,22 @@ export default function AgentDashboard() {
       })
 
       if (!response.ok) {
-        throw new Error('Failed to start processing')
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.error || `서버 오류 (${response.status})`)
       }
 
       // Read SSE stream
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
+      let buffer = ''
 
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
 
-        const chunk = decoder.decode(value)
-        const lines = chunk.split('\n')
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() || '' // Keep incomplete line in buffer
 
         for (const line of lines) {
           if (line.startsWith('data: ')) {
@@ -138,7 +142,7 @@ export default function AgentDashboard() {
               
               if (data.step === -1) {
                 // Error occurred
-                throw new Error(data.error || 'Processing failed')
+                throw new Error(data.error || '보고서 생성 중 오류가 발생했습니다.')
               }
               
               setProcessingStep(data.step)
@@ -153,6 +157,7 @@ export default function AgentDashboard() {
               }
             } catch (parseError) {
               console.error('Failed to parse SSE data:', parseError)
+              // Continue processing other lines
             }
           }
         }
@@ -161,7 +166,11 @@ export default function AgentDashboard() {
       setProcessing(false)
     } catch (err) {
       console.error('Process error:', err)
-      alert(`Error: ${err.message}`)
+      const errorMessage = err.message || '보고서 생성 중 오류가 발생했습니다.'
+      
+      // Show user-friendly error message
+      alert(`❌ 오류 발생\n\n${errorMessage}\n\n백엔드 서버가 실행 중인지 확인해주세요.`)
+      
       setProcessing(false)
       setProcessingStep(0)
       setProcessingMessage('')
@@ -404,39 +413,68 @@ export default function AgentDashboard() {
 
               {processing && (
                 <div className="report-loading">
+                  <div className="loading-header">
+                    <div className="loading-spinner"></div>
+                    <h3>보고서 생성 중...</h3>
+                  </div>
+                  
                   <div className="progress-container">
+                    <div className="progress-bar-track">
+                      <div 
+                        className="progress-bar-fill" 
+                        style={{ width: `${(processingStep / 5) * 100}%` }}
+                      ></div>
+                    </div>
+                    
                     <div className="progress-steps">
                       <div className={`progress-step ${processingStep >= 1 ? 'active' : ''} ${processingStep > 1 ? 'completed' : ''}`}>
-                        <div className="step-icon">📝</div>
+                        <div className="step-icon">{processingStep > 1 ? '✓' : '📝'}</div>
                         <div className="step-label">준비</div>
+                        <div className="step-description">대화 데이터 로드</div>
                       </div>
+                      
                       <div className="progress-line"></div>
+                      
                       <div className={`progress-step ${processingStep >= 2 ? 'active' : ''} ${processingStep > 2 ? 'completed' : ''}`}>
-                        <div className="step-icon">🔍</div>
+                        <div className="step-icon">{processingStep > 2 ? '✓' : '🔍'}</div>
                         <div className="step-label">분석</div>
+                        <div className="step-description">AI 대화 분석</div>
                       </div>
+                      
                       <div className="progress-line"></div>
+                      
                       <div className={`progress-step ${processingStep >= 3 ? 'active' : ''} ${processingStep > 3 ? 'completed' : ''}`}>
-                        <div className="step-icon">📊</div>
+                        <div className="step-icon">{processingStep > 3 ? '✓' : '📊'}</div>
                         <div className="step-label">보고서 생성</div>
+                        <div className="step-description">상세 리포트 작성</div>
                       </div>
+                      
                       <div className="progress-line"></div>
+                      
                       <div className={`progress-step ${processingStep >= 4 ? 'active' : ''} ${processingStep > 4 ? 'completed' : ''}`}>
-                        <div className="step-icon">💾</div>
+                        <div className="step-icon">{processingStep > 4 ? '✓' : '💾'}</div>
                         <div className="step-label">저장</div>
+                        <div className="step-description">보고서 저장</div>
                       </div>
+                      
                       <div className="progress-line"></div>
+                      
                       <div className={`progress-step ${processingStep >= 5 ? 'active completed' : ''}`}>
                         <div className="step-icon">✅</div>
                         <div className="step-label">완료</div>
+                        <div className="step-description">처리 완료</div>
                       </div>
                     </div>
-                    <div className="progress-message">{processingMessage}</div>
+                    
+                    <div className="progress-status">
+                      <div className="status-message">{processingMessage}</div>
+                      <div className="status-info">단계 {processingStep} / 5</div>
+                    </div>
                   </div>
                 </div>
               )}
 
-              {!currentReport && !processing ? (
+              {!processing && !currentReport && (
                 <div className="empty-report">
                   <div className="empty-icon">📋</div>
                   <p>보고서가 아직 생성되지 않았습니다.</p>
@@ -445,7 +483,9 @@ export default function AgentDashboard() {
                     "보고서 생성" 버튼을 클릭하세요.
                   </p>
                 </div>
-              ) : (
+              )}
+
+              {!processing && currentReport && (
                 <div className="report-content">
                   {/* 분석 요약 카드 */}
                   <div className="summary-cards">
@@ -595,3 +635,4 @@ export default function AgentDashboard() {
     </div>
   )
 }
+

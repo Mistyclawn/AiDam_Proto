@@ -25,7 +25,7 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'gpt-oss:20b';
 // OpenAI API 설정
 // OpenAI API configuration
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || '';
-const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4';
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5';
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
 // 서버 포트
@@ -306,7 +306,10 @@ app.post('/process', async (req, res) => {
     };
 
     console.log(`Processing conversation with ${messages.length} messages...`);
-    sendProgress(1, '대화 내용을 준비하고 있습니다...');
+    const userMsgCount = messages.filter(m => m.role === 'user').length;
+    const assistantMsgCount = messages.filter(m => m.role === 'assistant').length;
+    
+    sendProgress(1, `대화 내용을 준비하고 있습니다... (고객 ${userMsgCount}개, 상담사 ${assistantMsgCount}개 메시지)`);
 
     // Step 1: Analyze
     const conversationText = messages.map((m, idx) => {
@@ -340,8 +343,8 @@ ${conversationText}
 
 반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
-    console.log('Step 1: Analyzing conversation...');
-    sendProgress(2, 'AI가 대화를 분석하고 있습니다...');
+    console.log('Step 2: Analyzing conversation...');
+    sendProgress(2, `AI가 대화를 분석하고 있습니다... (${LLM_PROVIDER === 'openai' ? 'OpenAI' : 'Ollama'} ${LLM_PROVIDER === 'openai' ? OPENAI_MODEL : OLLAMA_MODEL})`);
     
     // LLM을 호출하여 대화 분석
     // Call LLM to analyze conversation
@@ -386,11 +389,12 @@ ${conversationText}
       ...metadata
     };
 
-    sendProgress(3, '분석이 완료되었습니다. 보고서를 생성하고 있습니다...', { analysis });
+    console.log('Analysis completed successfully');
+    sendProgress(3, `분석 완료! 주요 주제: ${analysis.main_topics?.slice(0, 2).join(', ') || '대화 분석'}... 이제 보고서를 생성합니다.`, { analysis });
 
-    // Step 2: Generate Report
-    // 2단계: 보고서 생성
-    console.log('Step 2: Generating report...');
+    // Step 3: Generate Report
+    // 3단계: 보고서 생성
+    console.log('Step 3: Generating report...');
     const reportPrompt = `대화 분석 데이터를 기반으로 전문적이고 포괄적인 보고서를 작성하세요.
 
 분석 데이터:
@@ -411,8 +415,9 @@ ${JSON.stringify(analysis, null, 2)}
     // LLM을 호출하여 보고서 생성
     // Call LLM to generate report
     const reportContent = await callLLM(reportPrompt);
-
-    sendProgress(4, '보고서를 저장하고 있습니다...');
+    
+    console.log('Report generated successfully');
+    sendProgress(4, '보고서 생성 완료! 데이터베이스에 저장하고 있습니다...');
 
     // 보고서 저장
     // Save report
@@ -429,10 +434,10 @@ ${JSON.stringify(analysis, null, 2)}
     const reportPath = path.join(REPORTS_DIR, `${reportId}.json`);
     fs.writeFileSync(reportPath, JSON.stringify(reportData, null, 2));
 
-    console.log(`Report saved: ${reportId}`);
+    console.log(`Report saved successfully: ${reportId}`);
 
     // Send final result
-    sendProgress(5, '완료!', {
+    sendProgress(5, `✅ 보고서 생성 완료! (ID: ${reportId.substring(7, 17)}...)`, {
       success: true,
       reportId,
       analysis,
@@ -443,7 +448,25 @@ ${JSON.stringify(analysis, null, 2)}
     res.end();
   } catch (err) {
     console.error('Process error:', err);
-    res.write(`data: ${JSON.stringify({ step: -1, message: 'Error', error: err.message })}\n\n`);
+    
+    let errorMessage = '보고서 생성 중 오류가 발생했습니다.';
+    
+    if (err.message.includes('fetch')) {
+      errorMessage = 'LLM 서버에 연결할 수 없습니다. Ollama 또는 OpenAI 설정을 확인해주세요.';
+    } else if (err.message.includes('timeout')) {
+      errorMessage = '요청 시간이 초과되었습니다. 다시 시도해주세요.';
+    } else if (err.message.includes('JSON')) {
+      errorMessage = 'LLM 응답을 처리하는 중 오류가 발생했습니다.';
+    } else {
+      errorMessage = err.message || errorMessage;
+    }
+    
+    res.write(`data: ${JSON.stringify({ 
+      step: -1, 
+      message: 'Error', 
+      error: errorMessage,
+      details: err.stack 
+    })}\n\n`);
     res.end();
   }
 });
@@ -462,9 +485,11 @@ async function callLLM(prompt, model = null) {
     // Use OpenAI API
     if (LLM_PROVIDER === 'openai') {
       if (!OPENAI_API_KEY) {
-        throw new Error('OPENAI_API_KEY가 설정되지 않았습니다 / OPENAI_API_KEY is not set');
+        throw new Error('OPENAI_API_KEY가 설정되지 않았습니다. 환경변수를 확인해주세요.');
       }
 
+      console.log(`Calling OpenAI API with model: ${model || OPENAI_MODEL}`);
+      
       const resp = await fetch(OPENAI_API_URL, {
         method: 'POST',
         headers: {
@@ -486,15 +511,24 @@ async function callLLM(prompt, model = null) {
 
       if (!resp.ok) {
         const errorText = await resp.text();
-        throw new Error(`OpenAI API error ${resp.status}: ${errorText}`);
+        console.error('OpenAI API error:', errorText);
+        throw new Error(`OpenAI API 오류 (${resp.status}): ${errorText.substring(0, 200)}`);
       }
 
       const data = await resp.json();
-      return data.choices?.[0]?.message?.content || '';
+      const content = data.choices?.[0]?.message?.content || '';
+      
+      if (!content) {
+        throw new Error('OpenAI API로부터 응답을 받지 못했습니다.');
+      }
+      
+      return content;
     } 
     // Ollama 로컬 서버 사용
     // Use Ollama local server
     else {
+      console.log(`Calling Ollama with model: ${model || OLLAMA_MODEL}`);
+      
       const resp = await fetch(`${OLLAMA_HOST.replace(/\/$/, '')}/api/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -511,14 +545,34 @@ async function callLLM(prompt, model = null) {
 
       if (!resp.ok) {
         const errorText = await resp.text();
-        throw new Error(`Ollama error ${resp.status}: ${errorText}`);
+        console.error('Ollama error:', errorText);
+        
+        if (resp.status === 404) {
+          throw new Error(`Ollama 모델 '${model || OLLAMA_MODEL}'을 찾을 수 없습니다. 모델이 설치되어 있는지 확인해주세요.`);
+        }
+        
+        throw new Error(`Ollama 오류 (${resp.status}): ${errorText.substring(0, 200)}`);
       }
 
       const data = await resp.json();
-      return data.response || '';
+      const content = data.response || '';
+      
+      if (!content) {
+        throw new Error('Ollama로부터 응답을 받지 못했습니다.');
+      }
+      
+      return content;
     }
   } catch (err) {
     console.error('LLM call error:', err);
+    
+    // Provide more user-friendly error messages
+    if (err.code === 'ECONNREFUSED') {
+      throw new Error(`LLM 서버에 연결할 수 없습니다. ${LLM_PROVIDER === 'openai' ? 'OpenAI API' : `Ollama (${OLLAMA_HOST})`}가 실행 중인지 확인해주세요.`);
+    } else if (err.code === 'ETIMEDOUT' || err.message.includes('timeout')) {
+      throw new Error('요청 시간이 초과되었습니다. 네트워크 연결을 확인하거나 다시 시도해주세요.');
+    }
+    
     throw err;
   }
 }
