@@ -287,7 +287,7 @@ app.delete('/reports/:id', (req, res) => {
   }
 });
 
-// Process: Upload chat -> Analyze -> Generate Report (all-in-one)
+// Process with streaming progress updates
 app.post('/process', async (req, res) => {
   try {
     const { messages, metadata } = req.body;
@@ -296,7 +296,17 @@ app.post('/process', async (req, res) => {
       return res.status(400).json({ error: 'messages array is required' });
     }
 
+    // Set up SSE headers for streaming progress
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
+    const sendProgress = (step, message, data = null) => {
+      res.write(`data: ${JSON.stringify({ step, message, data })}\n\n`);
+    };
+
     console.log(`Processing conversation with ${messages.length} messages...`);
+    sendProgress(1, '대화 내용을 준비하고 있습니다...');
 
     // Step 1: Analyze
     const conversationText = messages.map((m, idx) => {
@@ -331,6 +341,8 @@ ${conversationText}
 반드시 유효한 JSON만 응답하고, 추가 텍스트는 포함하지 마세요.`;
 
     console.log('Step 1: Analyzing conversation...');
+    sendProgress(2, 'AI가 대화를 분석하고 있습니다...');
+    
     // LLM을 호출하여 대화 분석
     // Call LLM to analyze conversation
     const analysisResult = await callLLM(analysisPrompt);
@@ -374,6 +386,8 @@ ${conversationText}
       ...metadata
     };
 
+    sendProgress(3, '분석이 완료되었습니다. 보고서를 생성하고 있습니다...', { analysis });
+
     // Step 2: Generate Report
     // 2단계: 보고서 생성
     console.log('Step 2: Generating report...');
@@ -398,6 +412,8 @@ ${JSON.stringify(analysis, null, 2)}
     // Call LLM to generate report
     const reportContent = await callLLM(reportPrompt);
 
+    sendProgress(4, '보고서를 저장하고 있습니다...');
+
     // 보고서 저장
     // Save report
     const reportId = `report_${Date.now()}`;
@@ -415,16 +431,20 @@ ${JSON.stringify(analysis, null, 2)}
 
     console.log(`Report saved: ${reportId}`);
 
-    res.json({ 
+    // Send final result
+    sendProgress(5, '완료!', {
       success: true,
       reportId,
       analysis,
       report: reportContent,
       created_at: reportData.created_at
     });
+
+    res.end();
   } catch (err) {
     console.error('Process error:', err);
-    res.status(500).json({ error: err.message || 'Processing failed' });
+    res.write(`data: ${JSON.stringify({ step: -1, message: 'Error', error: err.message })}\n\n`);
+    res.end();
   }
 });
 

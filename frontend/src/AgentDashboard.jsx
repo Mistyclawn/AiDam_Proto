@@ -8,6 +8,8 @@ export default function AgentDashboard() {
   const [view, setView] = useState('main') // 'main', 'history', 'samples'
   const [messages, setMessages] = useState([])
   const [processing, setProcessing] = useState(false)
+  const [processingStep, setProcessingStep] = useState(0)
+  const [processingMessage, setProcessingMessage] = useState('')
   const [currentReport, setCurrentReport] = useState(null)
   const [reports, setReports] = useState([])
   const [selectedReportId, setSelectedReportId] = useState(null)
@@ -98,9 +100,11 @@ export default function AgentDashboard() {
     }
 
     setProcessing(true)
+    setProcessingStep(0)
+    setProcessingMessage('시작 중...')
 
     try {
-      const resp = await fetch(`${API_URL}/process`, {
+      const response = await fetch(`${API_URL}/process`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -112,20 +116,55 @@ export default function AgentDashboard() {
         })
       })
 
-      const data = await resp.json()
-
-      if (data.success) {
-        setCurrentReport(data)
-        setSelectedReportId(data.reportId)
-        await loadReports()
-        setProcessing(false)
-      } else {
-        throw new Error(data.error || 'Processing failed')
+      if (!response.ok) {
+        throw new Error('Failed to start processing')
       }
+
+      // Read SSE stream
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        const chunk = decoder.decode(value)
+        const lines = chunk.split('\n')
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.substring(6))
+              
+              if (data.step === -1) {
+                // Error occurred
+                throw new Error(data.error || 'Processing failed')
+              }
+              
+              setProcessingStep(data.step)
+              setProcessingMessage(data.message)
+
+              // Final step with complete data
+              if (data.step === 5 && data.data) {
+                const result = data.data
+                setCurrentReport(result)
+                setSelectedReportId(result.reportId)
+                await loadReports()
+              }
+            } catch (parseError) {
+              console.error('Failed to parse SSE data:', parseError)
+            }
+          }
+        }
+      }
+
+      setProcessing(false)
     } catch (err) {
       console.error('Process error:', err)
       alert(`Error: ${err.message}`)
       setProcessing(false)
+      setProcessingStep(0)
+      setProcessingMessage('')
     }
   }
 
@@ -365,8 +404,35 @@ export default function AgentDashboard() {
 
               {processing && (
                 <div className="report-loading">
-                  <div className="spinner"></div>
-                  <p>AI가 대화를 분석하고 보고서를 생성하고 있습니다...</p>
+                  <div className="progress-container">
+                    <div className="progress-steps">
+                      <div className={`progress-step ${processingStep >= 1 ? 'active' : ''} ${processingStep > 1 ? 'completed' : ''}`}>
+                        <div className="step-icon">📝</div>
+                        <div className="step-label">준비</div>
+                      </div>
+                      <div className="progress-line"></div>
+                      <div className={`progress-step ${processingStep >= 2 ? 'active' : ''} ${processingStep > 2 ? 'completed' : ''}`}>
+                        <div className="step-icon">🔍</div>
+                        <div className="step-label">분석</div>
+                      </div>
+                      <div className="progress-line"></div>
+                      <div className={`progress-step ${processingStep >= 3 ? 'active' : ''} ${processingStep > 3 ? 'completed' : ''}`}>
+                        <div className="step-icon">📊</div>
+                        <div className="step-label">보고서 생성</div>
+                      </div>
+                      <div className="progress-line"></div>
+                      <div className={`progress-step ${processingStep >= 4 ? 'active' : ''} ${processingStep > 4 ? 'completed' : ''}`}>
+                        <div className="step-icon">💾</div>
+                        <div className="step-label">저장</div>
+                      </div>
+                      <div className="progress-line"></div>
+                      <div className={`progress-step ${processingStep >= 5 ? 'active completed' : ''}`}>
+                        <div className="step-icon">✅</div>
+                        <div className="step-label">완료</div>
+                      </div>
+                    </div>
+                    <div className="progress-message">{processingMessage}</div>
+                  </div>
                 </div>
               )}
 
